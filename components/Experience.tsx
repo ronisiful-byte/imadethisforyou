@@ -15,7 +15,6 @@ import { getFont } from "@/lib/fonts";
 import { formatCountdown } from "@/lib/format";
 import type { ExpiryKey, FontKey, ThemeKey } from "@/lib/types";
 
-import { CodeCard, TOTAL_CODE_CHARS } from "./CodeCard";
 import { FireworksCanvas } from "./FireworksCanvas";
 import {
   ClockIcon,
@@ -39,8 +38,6 @@ interface ExperienceProps {
 }
 
 const INTRO_DELAY = 700;
-const CODE_DELAY = 120;
-const CODE_DURATION = 5900;
 
 function clamp(value: number, min: number, max: number): number {
   return value < min ? min : value > max ? max : value;
@@ -50,8 +47,6 @@ function clamp(value: number, min: number, max: number): number {
  * The receiver experience, shared with the sender preview so both play the
  * exact same show: fireworks, the letter floating over the lower water band,
  * caption, countdown (receiver only), and an optional quiet sound toggle.
- * The code card is never shown to the receiver. In the preview it stays
- * hidden behind a small opt-in toggle.
  */
 export function Experience({
   mode,
@@ -67,11 +62,9 @@ export function Experience({
   const font = getFont(fontKey);
   const recipient = forName?.trim() ?? "";
   const sender = fromName?.trim() ?? "";
-  const isPreview = mode === "preview";
 
   const [elapsed, setElapsed] = useState(0);
   const [soundOn, setSoundOn] = useState(false);
-  const [showCode, setShowCode] = useState(false);
   const audioRef = useRef<SceneAudio | null>(null);
 
   const revealDuration = useMemo(
@@ -103,11 +96,6 @@ export function Experience({
     return () => cancelAnimationFrame(frame);
   }, [message, restartToken, revealDuration]);
 
-  // A replay starts with the code card hidden again.
-  useEffect(() => {
-    setShowCode(false);
-  }, [restartToken]);
-
   useEffect(() => {
     return () => {
       audioRef.current?.disable();
@@ -132,12 +120,6 @@ export function Experience({
 
   const progress = clamp((elapsed - INTRO_DELAY) / revealDuration, 0, 1);
   const letterCount = Math.floor(message.length * progress);
-  const codeVisible = isPreview && showCode;
-  const codeChars = codeVisible
-    ? Math.floor(
-        TOTAL_CODE_CHARS * clamp((elapsed - CODE_DELAY) / CODE_DURATION, 0, 1),
-      )
-    : 0;
   const namesVisible = elapsed > 220;
   const typing = letterCount > 0 && letterCount < message.length;
   const signoffVisible = progress > 0.82 || message.length <= 24;
@@ -274,34 +256,12 @@ export function Experience({
                   className="text-gold/90"
                   style={{ fontSize: "0.8em", lineHeight: 1.4 }}
                 >
-                  <span className="mr-2 align-middle font-sans text-[0.56em] uppercase tracking-[0.18em] text-gold/55">
-                    From
-                  </span>
-                  <span className="align-middle">— {sender}</span>
+                  — {sender}
                 </p>
               </div>
             ) : null}
           </div>
         </div>
-
-        {isPreview ? (
-          <div className="mt-5 flex w-full max-w-[34rem] flex-col items-center sm:mt-6">
-            <button
-              type="button"
-              onClick={() => setShowCode((value) => !value)}
-              aria-expanded={showCode}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#040812]/35 px-3 py-1.5 font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400/85 backdrop-blur-sm transition-colors hover:border-white/25 hover:text-slate-200"
-            >
-              {showCode ? "Hide fireworks.py" : "Show fireworks.py"}
-            </button>
-
-            {showCode ? (
-              <div className="mt-3 w-full">
-                <CodeCard typedChars={codeChars} />
-              </div>
-            ) : null}
-          </div>
-        ) : null}
 
         <p className="pb-4 pt-3.5 font-editorial text-[15px] italic tracking-[0.05em] text-slate-400/80 [text-shadow:0_1px_10px_rgba(0,0,0,0.7)] sm:pb-5 sm:text-[17px]">
           one night by the water
