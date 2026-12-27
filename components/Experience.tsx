@@ -1,3 +1,4 @@
+// components/Experience.tsx
 "use client";
 
 import Link from "next/link";
@@ -12,7 +13,6 @@ import {
 import { SceneAudio } from "@/lib/audio";
 import { getFont } from "@/lib/fonts";
 import { formatCountdown } from "@/lib/format";
-import { getTheme } from "@/lib/themes";
 import type { ExpiryKey, FontKey, ThemeKey } from "@/lib/types";
 
 import { CodeCard, TOTAL_CODE_CHARS } from "./CodeCard";
@@ -48,8 +48,10 @@ function clamp(value: number, min: number, max: number): number {
 
 /**
  * The receiver experience, shared with the sender preview so both play the
- * exact same show: fireworks, letter band over the lower water, code card,
+ * exact same show: fireworks, the letter floating over the lower water band,
  * caption, countdown (receiver only), and an optional quiet sound toggle.
+ * The code card is never shown to the receiver. In the preview it stays
+ * hidden behind a small opt-in toggle.
  */
 export function Experience({
   mode,
@@ -62,13 +64,14 @@ export function Experience({
   remainingMs = 0,
   restartToken = 0,
 }: ExperienceProps) {
-  const theme = getTheme(themeKey);
   const font = getFont(fontKey);
   const recipient = forName?.trim() ?? "";
   const sender = fromName?.trim() ?? "";
+  const isPreview = mode === "preview";
 
   const [elapsed, setElapsed] = useState(0);
   const [soundOn, setSoundOn] = useState(false);
+  const [showCode, setShowCode] = useState(false);
   const audioRef = useRef<SceneAudio | null>(null);
 
   const revealDuration = useMemo(
@@ -76,8 +79,7 @@ export function Experience({
     [message],
   );
 
-  // Drive the typewriter reveal and the code card from one clock so a replay
-  // restarts everything together.
+  // Drive the typewriter reveal from a single clock so a replay restarts it.
   useEffect(() => {
     setElapsed(0);
     let frame = 0;
@@ -100,6 +102,11 @@ export function Experience({
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [message, restartToken, revealDuration]);
+
+  // A replay starts with the code card hidden again.
+  useEffect(() => {
+    setShowCode(false);
+  }, [restartToken]);
 
   useEffect(() => {
     return () => {
@@ -125,9 +132,12 @@ export function Experience({
 
   const progress = clamp((elapsed - INTRO_DELAY) / revealDuration, 0, 1);
   const letterCount = Math.floor(message.length * progress);
-  const codeChars = Math.floor(
-    TOTAL_CODE_CHARS * clamp((elapsed - CODE_DELAY) / CODE_DURATION, 0, 1),
-  );
+  const codeVisible = isPreview && showCode;
+  const codeChars = codeVisible
+    ? Math.floor(
+        TOTAL_CODE_CHARS * clamp((elapsed - CODE_DELAY) / CODE_DURATION, 0, 1),
+      )
+    : 0;
   const namesVisible = elapsed > 220;
   const typing = letterCount > 0 && letterCount < message.length;
   const signoffVisible = progress > 0.82 || message.length <= 24;
@@ -165,11 +175,11 @@ export function Experience({
         <FireworksCanvas themeKey={themeKey} restartToken={restartToken} />
       </div>
 
-      {/* Readability veils: frame the header and the lower water band without
-          hiding the fireworks or their reflection. */}
+      {/* Light readability veil: darkens the header and the very bottom edge
+          only, so the lake reflections stay visible behind the letter. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(to_bottom,rgba(2,4,10,0.46)_0%,rgba(2,4,10,0)_15%,rgba(2,4,10,0)_48%,rgba(2,4,10,0.26)_64%,rgba(2,4,10,0.78)_86%,rgba(2,4,10,0.95)_100%)]"
+        className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(to_bottom,rgba(2,4,10,0.46)_0%,rgba(2,4,10,0)_15%,rgba(2,4,10,0)_52%,rgba(2,4,10,0.16)_68%,rgba(2,4,10,0.52)_88%,rgba(2,4,10,0.78)_100%)]"
       />
 
       <header className="absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 px-4 py-4 sm:px-7 sm:py-5">
@@ -221,23 +231,15 @@ export function Experience({
 
       <main className="relative z-10 flex w-full flex-col items-center px-4 pb-1 sm:px-6">
         <div className="w-full max-w-[47rem]">
+          {/* Pure floating letter: no card, no box, no blur. The subtle
+              text-shadow keeps it readable over the lake reflections. */}
           <div
             key={restartToken}
-            className="relative overflow-hidden rounded-[26px] border border-white/[0.09] bg-[#040812]/60 px-5 py-6 text-center shadow-[0_28px_90px_rgba(0,0,0,0.5)] backdrop-blur-md sm:rounded-[32px] sm:px-10 sm:py-8"
+            className="relative px-1 py-2 text-center sm:px-4"
           >
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute left-1/2 top-0 h-28 w-2/3 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-20 blur-3xl"
-              style={{ background: theme.glow }}
-            />
-
             {recipient ? (
               <p
-                className={`relative mb-3.5 font-mono text-[10px] uppercase tracking-[0.26em] text-gold/90 transition-opacity duration-700 sm:text-[11px] ${
+                className={`mb-3.5 font-mono text-[10px] uppercase tracking-[0.26em] text-gold/90 transition-opacity duration-700 [text-shadow:0_1px_10px_rgba(0,0,0,0.75)] sm:text-[11px] ${
                   namesVisible ? "opacity-100" : "opacity-0"
                 }`}
               >
@@ -246,17 +248,10 @@ export function Experience({
                   {recipient}
                 </span>
               </p>
-            ) : (
-              <div
-                aria-hidden="true"
-                className={`mx-auto mb-5 h-px w-10 bg-gradient-to-r from-transparent via-gold/70 to-transparent transition-opacity duration-700 ${
-                  namesVisible ? "opacity-100" : "opacity-0"
-                }`}
-              />
-            )}
+            ) : null}
 
             <div
-              className={`letter ${font.className} relative whitespace-pre-wrap text-pearl [text-shadow:0_2px_18px_rgba(0,0,0,0.45)]`}
+              className={`letter ${font.className} relative whitespace-pre-wrap text-pearl [text-shadow:0_1px_2px_rgba(0,0,0,0.55),0_2px_14px_rgba(0,0,0,0.38)]`}
               style={bandStyle}
             >
               <span className="sr-only">{message}</span>
@@ -289,11 +284,26 @@ export function Experience({
           </div>
         </div>
 
-        <div className="mt-4 w-full max-w-[34rem] sm:mt-5">
-          <CodeCard typedChars={codeChars} />
-        </div>
+        {isPreview ? (
+          <div className="mt-5 flex w-full max-w-[34rem] flex-col items-center sm:mt-6">
+            <button
+              type="button"
+              onClick={() => setShowCode((value) => !value)}
+              aria-expanded={showCode}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#040812]/35 px-3 py-1.5 font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400/85 backdrop-blur-sm transition-colors hover:border-white/25 hover:text-slate-200"
+            >
+              {showCode ? "Hide fireworks.py" : "Show fireworks.py"}
+            </button>
 
-        <p className="pb-4 pt-3.5 font-editorial text-[15px] italic tracking-[0.05em] text-slate-400/80 sm:pb-5 sm:text-[17px]">
+            {showCode ? (
+              <div className="mt-3 w-full">
+                <CodeCard typedChars={codeChars} />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        <p className="pb-4 pt-3.5 font-editorial text-[15px] italic tracking-[0.05em] text-slate-400/80 [text-shadow:0_1px_10px_rgba(0,0,0,0.7)] sm:pb-5 sm:text-[17px]">
           one night by the water
         </p>
       </main>
