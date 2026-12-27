@@ -1,4 +1,3 @@
-// components/Experience.tsx
 "use client";
 
 import Link from "next/link";
@@ -37,10 +36,42 @@ interface ExperienceProps {
   restartToken?: number;
 }
 
-const INTRO_DELAY = 700;
+// Beat before the letter starts, so the first fireworks burst lands first.
+const INTRO_DELAY = 1100;
+// Base time per character. Slower than before (about 2x) for an unhurried feel.
+const CHAR_DELAY = 52;
+const MIN_REVEAL = 2600;
+const MAX_REVEAL = 11000;
 
 function clamp(value: number, min: number, max: number): number {
   return value < min ? min : value > max ? max : value;
+}
+
+/** Extra pause (in character units) after punctuation before the next letter. */
+function pauseAfter(char: string): number {
+  if (char === "," || char === ";" || char === ":") return 1.3;
+  if (char === "." || char === "!" || char === "?" || char === "…") return 2.2;
+  if (char === "—" || char === "–") return 1.6;
+  if (char === "\n") return 2.0;
+  return 0;
+}
+
+interface RevealSchedule {
+  /** Cumulative weight at the end of each character. */
+  ends: number[];
+  total: number;
+}
+
+/** Weighted timeline: punctuation adds a natural pause before the next letter. */
+function buildRevealSchedule(message: string): RevealSchedule {
+  const ends: number[] = new Array(message.length);
+  let total = 0;
+  for (let i = 0; i < message.length; i += 1) {
+    const pause = i > 0 ? pauseAfter(message[i - 1]) : 0;
+    total += 1 + pause;
+    ends[i] = total;
+  }
+  return { ends, total: Math.max(1, total) };
 }
 
 /**
@@ -67,9 +98,16 @@ export function Experience({
   const [soundOn, setSoundOn] = useState(false);
   const audioRef = useRef<SceneAudio | null>(null);
 
+  const schedule = useMemo(() => buildRevealSchedule(message), [message]);
+
   const revealDuration = useMemo(
-    () => Math.min(5200, Math.max(1800, message.length * 26)),
-    [message],
+    () =>
+      clamp(
+        Math.round(schedule.total * CHAR_DELAY),
+        MIN_REVEAL,
+        MAX_REVEAL,
+      ),
+    [schedule],
   );
 
   // Drive the typewriter reveal from a single clock so a replay restarts it.
@@ -119,8 +157,15 @@ export function Experience({
   };
 
   const progress = clamp((elapsed - INTRO_DELAY) / revealDuration, 0, 1);
-  const letterCount = Math.floor(message.length * progress);
-  const namesVisible = elapsed > 220;
+  const weightPos = progress * schedule.total;
+  let letterCount = 0;
+  while (
+    letterCount < message.length &&
+    schedule.ends[letterCount] <= weightPos
+  ) {
+    letterCount += 1;
+  }
+  const namesVisible = elapsed > 380;
   const typing = letterCount > 0 && letterCount < message.length;
   const signoffVisible = progress > 0.82 || message.length <= 24;
 
