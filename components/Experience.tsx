@@ -205,13 +205,14 @@ export function Experience({
         </div>
       </header>
 
-      {/* Open sky above the letter band. */}
+      {/* Open sky and upper lake above the letter band. The spacer grows to
+          push the letter into the lower-middle lake, below the mountain ridge. */}
       <div
         aria-hidden="true"
-        className="min-h-[42svh] flex-1 flex-none sm:min-h-[44svh]"
+        className="min-h-[46svh] flex-1 sm:min-h-[52svh]"
       />
 
-      <main className="relative z-10 flex w-full flex-col items-center px-4 pb-1 sm:px-6">
+      <main className="relative z-10 mb-[5svh] flex w-full flex-col items-center px-4 sm:mb-[6svh] sm:px-6">
         <div className="w-full max-w-[47rem]">
           {/* Pure floating letter: no card, no box, no blur. The subtle
               text-shadow keeps it readable over the lake reflections. */}
@@ -263,7 +264,7 @@ export function Experience({
           </div>
         </div>
 
-        <p className="pb-4 pt-3.5 font-editorial text-[15px] italic tracking-[0.05em] text-slate-400/80 [text-shadow:0_1px_10px_rgba(0,0,0,0.7)] sm:pb-5 sm:text-[17px]">
+        <p className="pb-0.5 pt-4 font-editorial text-[15px] italic tracking-[0.05em] text-slate-400/80 [text-shadow:0_1px_10px_rgba(0,0,0,0.7)] sm:pt-5 sm:text-[17px]">
           one night by the water
         </p>
       </main>
